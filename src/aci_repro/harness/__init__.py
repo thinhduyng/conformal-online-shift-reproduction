@@ -23,6 +23,7 @@ from aci_repro.harness.score import (
     make_window_level_to_threshold,
     register_score,
 )
+import aci_repro.score_methods  # noqa: F401  # registers score-space methods
 
 __all__ = [
     "DATA_REGISTRY",

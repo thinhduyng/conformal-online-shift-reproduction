@@ -185,3 +185,87 @@ def score_abs_residual(
             "scale_window": scale_window,
         },
     )
+
+
+def _build_windowed_score_result(
+    all_scores: Array,
+    alpha: float,
+    window: int,
+    scale_window: int,
+    score_name: str,
+) -> ScoreResult:
+    """Build exact empirical window betas, trailing scale B_hat_t, and threshold mapper."""
+    scores = np.asarray(all_scores, dtype=float)
+    T = len(scores)
+    if T <= window:
+        raise ValueError(f"Series length ({T}) must exceed calibration window ({window}).")
+
+    burn_in = int(window)
+    n_eval = T - burn_in
+    betas: list[float] = []
+    scale = np.empty(n_eval, dtype=float)
+    for i in range(n_eval):
+        t = burn_in + i
+        hist = scores[t - window : t]
+        # Exact empirical p-value (no +1 smoothing): hits 0.0 when S_t > max(hist)
+        betas.append(float(np.mean(hist >= scores[t])))
+        s_hist = scores[max(0, t - scale_window) : t]
+        scale[i] = max(float(np.max(s_hist)), 1e-12)
+
+    q0 = float(np.quantile(scores[:burn_in], 1.0 - alpha))
+    score_bound = max(float(np.quantile(scores[:burn_in], 0.99)), 1e-12)
+    return ScoreResult(
+        betas=betas,
+        raw_scores=scores[burn_in:],
+        scale=scale,
+        q0=q0,
+        score_bound=score_bound,
+        burn_in=burn_in,
+        level_to_threshold=make_window_level_to_threshold(
+            scores, window=window, burn_in=burn_in, quantile_method="higher"
+        ),
+        meta={
+            "score": score_name,
+            "window": window,
+            "scale_window": scale_window,
+        },
+    )
+
+
+@register_score("volatility_unnormalized")
+def score_volatility_unnormalized(
+    data: SimData,
+    alpha: float = 0.1,
+    window: int = 1250,
+    scale_window: int = 100,
+) -> ScoreResult:
+    """Unnormalized volatility score S_t = |V_t - sigma_hat_t^2| with rolling window r=1250."""
+    y_hat = data.y_hat if data.y_hat is not None else np.zeros_like(data.y)
+    all_scores = np.abs(data.y - y_hat)
+    return _build_windowed_score_result(
+        all_scores,
+        alpha=alpha,
+        window=window,
+        scale_window=scale_window,
+        score_name="volatility_unnormalized",
+    )
+
+
+@register_score("volatility_normalized")
+def score_volatility_normalized(
+    data: SimData,
+    alpha: float = 0.1,
+    window: int = 1250,
+    scale_window: int = 100,
+) -> ScoreResult:
+    """Normalized volatility score S_t = |V_t - sigma_hat_t^2| / sigma_hat_t^2 (control)."""
+    y_hat = data.y_hat if data.y_hat is not None else np.ones_like(data.y)
+    denom = np.maximum(y_hat, 1e-12)
+    all_scores = np.abs(data.y - y_hat) / denom
+    return _build_windowed_score_result(
+        all_scores,
+        alpha=alpha,
+        window=window,
+        scale_window=scale_window,
+        score_name="volatility_normalized",
+    )

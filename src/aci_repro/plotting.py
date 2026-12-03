@@ -22,6 +22,11 @@ METHOD_COLORS = {
     "agaci": "#e0533f",
     "mvp": "#2ca02c",
     "alpha_star": "black",
+    "dtaci_qt": "#ff7f0e",
+    "quantile_tracking": "#9467bd",
+    "dtaci_qt_pid": "#17becf",
+    "sf_ogd": "#8c564b",
+    "saocp": "#2ca02c",
 }
 
 
