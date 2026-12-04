@@ -8,7 +8,7 @@ score-space quantile-tracking fixes:
      ``dtaci_qt_pid``) on miscoverage, crisis infinite-interval rate, empty-set rate,
      median finite width, and paired median width ratio.
   2. Real stock volatility validation on cached GARCH(1,1) forecasts (Fannie Mae,
-     AMD, Nvidia, BlackBerry) when cache files are available.
+     AMD, Nvidia, BlackBerry), downloading prices on first use.
 """
 
 from __future__ import annotations
@@ -20,7 +20,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from aci_repro.harness import ExperimentConfig, run_experiment
-from aci_repro.paths import CACHE
 from aci_repro.plotting import METHOD_COLORS, savefig, use_style
 
 METHODS = ["dtaci", "dtaci_qt", "quantile_tracking", "dtaci_qt_pid"]
@@ -260,17 +259,16 @@ def run_real_stocks(
     wandb_mode: str = "disabled",
     save_plots: bool = True,
 ) -> dict[str, dict[str, dict[str, Any]]]:
-    """Validate infinite-interval behavior on cached real stock GARCH(1,1) forecasts."""
+    """Validate infinite-interval behavior on real stock GARCH(1,1) forecasts.
+
+    On first use each stock's prices are downloaded from the authors' public repo and
+    the rolling GARCH fit is cached in ``cache/`` (about 30 s per stock).
+    """
     stock_list = list(REAL_STOCKS if stocks is None else stocks)
     method_list = list(METHODS if methods is None else methods)
     all_outputs: dict[str, dict[str, dict[str, Any]]] = {}
 
     for stock in stock_list:
-        cache_file = CACHE / f"{stock.replace(' ', '_')}_garch.npz"
-        if not cache_file.exists():
-            print(f"[infinite_intervals] Skipping {stock}: cache file not found at {cache_file}")
-            continue
-
         stock_results: dict[str, dict[str, Any]] = {}
         for m in method_list:
             cfg = ExperimentConfig(
@@ -326,7 +324,7 @@ def main() -> None:
     ap.add_argument("--alpha", type=float, default=0.1)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--all-baselines", action="store_true", help="Also include agaci and mvp")
-    ap.add_argument("--skip-stocks", action="store_true", help="Skip cached real stock runs")
+    ap.add_argument("--skip-stocks", action="store_true", help="Skip the real stock runs")
     ap.add_argument("--no-plots", action="store_true", help="Skip saving figures")
     ap.add_argument("--wandb-project", default="aci-repro-lab2")
     ap.add_argument("--wandb-mode", default="disabled", choices=["online", "offline", "disabled"])
