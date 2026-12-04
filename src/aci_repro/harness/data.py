@@ -111,3 +111,84 @@ def generate_jump(
             "noise_sd": noise_sd,
         },
     )
+
+
+@register_data("garch_crisis")
+def generate_garch_crisis(
+    T: int = 5000,
+    seed: int = 0,
+    crisis_start: int = 2500,
+    crisis_end: int = 2800,
+    mult: float = 4.0,
+    omega: float = 1e-6,
+    tau: float = 0.08,
+    lam_garch: float = 0.9,
+    ewma_lam: float = 0.94,
+) -> SimData:
+    """Simulated GARCH(1,1) volatility stream with an abrupt crisis shock.
+
+    Generates daily returns from a GARCH(1,1) process, multiplies observed returns by
+    ``mult`` inside ``[crisis_start, crisis_end)``, and produces causal EWMA variance
+    forecasts ``y_hat`` for the realized squared-return target ``y = R_t^2``.
+    """
+    rng = np.random.default_rng(seed)
+    s2 = np.empty(T, dtype=float)
+    returns = np.empty(T, dtype=float)
+    z = np.empty(T, dtype=float)
+    s2[0] = omega / max(1.0 - tau - lam_garch, 1e-6)
+    for t in range(T):
+        if t > 0:
+            s2[t] = omega + tau * (z[t - 1] ** 2) + lam_garch * s2[t - 1]
+        z[t] = np.sqrt(s2[t]) * rng.normal()
+        returns[t] = z[t] * (mult if crisis_start <= t < crisis_end else 1.0)
+
+    realized_var = returns**2
+    pred = np.empty(T, dtype=float)
+    ewma = float(np.mean(realized_var[: min(50, T)]))
+    for t in range(T):
+        pred[t] = ewma
+        ewma = ewma_lam * ewma + (1.0 - ewma_lam) * realized_var[t]
+
+    return SimData(
+        y=realized_var,
+        mu=None,
+        y_hat=pred,
+        meta={
+            "regime": "garch_crisis",
+            "shift_window": (int(crisis_start), int(crisis_end)),
+            "mult": float(mult),
+            "ewma_lam": float(ewma_lam),
+        },
+    )
+
+
+@register_data("stock_volatility")
+def generate_stock_volatility(
+    stock: str = "Fannie Mae",
+    crisis_dates: tuple[str, str] | None = ("2008-01-01", "2009-06-30"),
+) -> SimData:
+    """Real stock realized volatility & rolling GARCH(1,1) forecasts from cache.
+
+    Loads cached ``cache/{stock}_garch.npz`` via ``aci_repro.garch_pipeline.process_stock``.
+    Optionally marks a date range (default: 2008 financial crisis) as ``shift_window``.
+    """
+    from aci_repro.garch_pipeline import process_stock
+
+    cached = process_stock(stock, force_recompute=False)
+    v_realized = np.asarray(cached["v_realized"], dtype=float)
+    sigma_sq = np.asarray(cached["sigma_sq"], dtype=float)
+    dates = np.asarray(cached["beta_dates"])
+
+    meta: dict[str, Any] = {
+        "regime": "stock_volatility",
+        "stock": stock,
+        "dates": dates,
+    }
+    if crisis_dates is not None and len(dates) > 0:
+        d0 = np.datetime64(crisis_dates[0])
+        d1 = np.datetime64(crisis_dates[1])
+        idx = np.where((dates >= d0) & (dates <= d1))[0]
+        if len(idx) > 0:
+            meta["shift_window"] = (int(idx[0]), int(idx[-1]) + 1)
+
+    return SimData(y=v_realized, mu=None, y_hat=sigma_sq, meta=meta)
