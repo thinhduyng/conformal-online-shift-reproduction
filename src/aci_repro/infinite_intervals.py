@@ -198,7 +198,7 @@ def run_simulated(
             data_kwargs=data_kwargs,
             score_kwargs=score_kwargs,
             wandb_project=wandb_project,
-            wandb_tags=("infinite-intervals", "simulated", "unnormalized"),
+            wandb_tags=("lab2", "infinite-intervals", "simulated", "unnormalized"),
             wandb_mode=wandb_mode,
             run_name=f"infinite_intervals_garch_unnorm_{m}",
         )
@@ -221,7 +221,7 @@ def run_simulated(
             data_kwargs=data_kwargs,
             score_kwargs=score_kwargs,
             wandb_project=wandb_project,
-            wandb_tags=("infinite-intervals", "simulated", "normalized-control"),
+            wandb_tags=("lab2", "infinite-intervals", "simulated", "normalized-control"),
             wandb_mode=wandb_mode,
             run_name=f"infinite_intervals_garch_norm_{m}",
         )
@@ -285,7 +285,7 @@ def run_real_stocks(
                 data_kwargs={"stock": stock},
                 score_kwargs={"window": cal_window, "scale_window": scale_window},
                 wandb_project=wandb_project,
-                wandb_tags=("infinite-intervals", "real-stocks", stock.lower().replace(" ", "_")),
+                wandb_tags=("lab2", "infinite-intervals", "real-stocks", stock.lower().replace(" ", "_")),
                 wandb_mode=wandb_mode,
                 run_name=f"infinite_intervals_stock_{stock.lower().replace(' ', '_')}_{m}",
             )
