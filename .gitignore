@@ -224,3 +224,5 @@ data/*
 !data/.gitkeep
 cache/*
 !cache/.gitkeep
+
+wandb/

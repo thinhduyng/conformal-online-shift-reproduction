@@ -18,6 +18,15 @@ METHOD_COLORS = {
     "aci": "#1f77b4",
     "standard": "#d62728",  # non-adaptive split conformal (gamma = 0)
     "target": "#555555",  # target coverage line, 1 - alpha
+    "dtaci": "#3b6fb6",
+    "agaci": "#e0533f",
+    "mvp": "#2ca02c",
+    "alpha_star": "black",
+    "dtaci_qt": "#ff7f0e",
+    "quantile_tracking": "#9467bd",
+    "dtaci_qt_pid": "#17becf",
+    "sf_ogd": "#8c564b",
+    "saocp": "#2ca02c",
 }
 
 
